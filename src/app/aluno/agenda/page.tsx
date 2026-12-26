@@ -8,7 +8,7 @@ import { CaretLeft, CaretRight, CircleNotch, Check, Waves, X, MapPin, Clock, Wal
 import type { User } from "firebase/auth";
 import { useStudentAgenda } from "@/hooks/useStudentAgenda";
 import { createReservation } from "@/lib/firebase/reservations";
-import { fetchCredits } from "@/lib/firebase/customers";
+import { fetchCustomer } from "@/lib/firebase/customers";
 import { LOCATIONS, getLocation, type LocationId } from "@/constants/locations";
 import { formatTime } from "@/lib/utils";
 import { PIX_AMOUNT_FORMATTED } from "@/constants/payment";
@@ -258,13 +258,18 @@ function BookingModal({ session, user, onClose, onConfirmed, onError }: {
 }) {
  const loc = getLocation(session.location);
  const [credits, setCredits] = useState<number | null>(null);
+ const [customerName, setCustomerName] = useState<string>("");
  const [saving, setSaving] = useState(false);
  const savingRef = useRef(false); // trava síncrona contra clique duplo
 
  useEffect(() => {
  let cancelled = false;
- fetchCredits(session.businessId, user.uid)
- .then((c) => { if (!cancelled) setCredits(c); })
+ fetchCustomer(session.businessId, user.uid)
+ .then((c) => {
+ if (cancelled) return;
+ setCredits(c?.creditBalance ?? 0);
+ setCustomerName(c?.name ?? "");
+ })
  .catch(() => { if (!cancelled) setCredits(0); });
  return () => { cancelled = true; };
  }, [session.businessId, user.uid]);
@@ -284,7 +289,7 @@ function BookingModal({ session, user, onClose, onConfirmed, onError }: {
  try {
  await createReservation(
  session,
- { id: user.uid, name: user.displayName || user.email || "Aluno", email: user.email || "" },
+ { id: user.uid, name: customerName || user.displayName || user.email || "Aluno", email: user.email || "" },
  { payWithPix: !hasCredits },
  );
  onConfirmed();

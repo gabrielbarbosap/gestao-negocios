@@ -21,3 +21,14 @@ export async function fetchCredits(businessId: string, customerId: string): Prom
   const snap = await getDoc(doc(db, customersPath(businessId), customerId));
   return snap.exists() ? (snap.data().creditBalance ?? 0) : 0;
 }
+
+// Perfil completo do aluno (null se ainda não houver cadastro). Usado, por
+// exemplo, para pegar o NOME real do aluno (o displayName do Auth pode estar
+// vazio, pois não é preenchido no cadastro).
+export async function fetchCustomer(
+  businessId: string,
+  customerId: string,
+): Promise<Customer | null> {
+  const snap = await getDoc(doc(db, customersPath(businessId), customerId));
+  return snap.exists() ? ({ id: snap.id, ...snap.data() } as Customer) : null;
+}

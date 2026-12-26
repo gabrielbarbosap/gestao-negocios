@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { signUp, auth, onAuthStateChanged } from "@/lib/firebase/auth";
+import { updateProfile } from "firebase/auth";
 // Cadastro com Google temporariamente desativado — ver handleGoogle comentado abaixo.
 // import { signInWithGoogle, logout } from "@/lib/firebase/auth";
 import { doc, setDoc, serverTimestamp } from "firebase/firestore";
@@ -93,6 +94,13 @@ function RegisterForm() {
     try {
       setError("");
       const credential = await signUp(data.email, data.password);
+      // Guarda o nome no perfil do Auth também (o displayName não era
+      // preenchido, o que fazia a reserva cair no e-mail como "nome").
+      try {
+        await updateProfile(credential.user, { displayName: data.name });
+      } catch (e) {
+        console.error("[registro] updateProfile", e);
+      }
       await createCustomerDoc(credential.user.uid, data.name, data.email, data.phone.trim());
       router.push(redirectTo);
     } catch (err: unknown) {
