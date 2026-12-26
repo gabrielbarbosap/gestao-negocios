@@ -12,8 +12,8 @@ import { useStudentReservations } from "@/hooks/useStudentReservations";
 import { cancelReservation } from "@/lib/firebase/reservations";
 import { getLocation } from "@/constants/locations";
 import { formatTime } from "@/lib/utils";
-import { PIX_AMOUNT, PIX_AMOUNT_FORMATTED, PIX_REFUND_WHATSAPP_LINK, WHATSAPP_PHONE_FORMATTED } from "@/constants/payment";
-import { InfinitePayPixButton } from "@/components/infinitepay-pix-button";
+import { PIX_AMOUNT_FORMATTED, PIX_REFUND_WHATSAPP_LINK, WHATSAPP_PHONE_FORMATTED } from "@/constants/payment";
+import { MercadoPagoPixButton } from "@/components/mercadopago-pix-button";
 import type { Reservation } from "@/types/reservation";
 
 // Cancelamento só é permitido até 24h antes do início da aula.
@@ -224,7 +224,7 @@ export default function StudentHomePage() {
             </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginBottom: "28px" }}>
-              {proximas.map((r) => <ReservationCard key={r.id} r={r} onCancel={handleCancel} />)}
+              {proximas.map((r) => <ReservationCard key={r.id} r={r} onCancel={handleCancel} onPaid={refresh} />)}
             </div>
           )}
 
@@ -276,8 +276,8 @@ export default function StudentHomePage() {
   );
 }
 
-function ReservationCard({ r, past, onCancel }: {
-  r: Reservation; past?: boolean; onCancel?: (r: Reservation) => Promise<void>;
+function ReservationCard({ r, past, onCancel, onPaid }: {
+  r: Reservation; past?: boolean; onCancel?: (r: Reservation) => Promise<void>; onPaid?: () => void;
 }) {
   const loc = getLocation(r.location);
   const [confirming, setConfirming] = useState(false);
@@ -352,11 +352,10 @@ function ReservationCard({ r, past, onCancel }: {
             Pague <strong style={{ color: "var(--text-1)" }}>{PIX_AMOUNT_FORMATTED}</strong> via PIX pra
             confirmar sua aula. O pagamento é confirmado na hora — sem precisar enviar comprovante.
           </p>
-          <InfinitePayPixButton
+          <MercadoPagoPixButton
             reservation={r}
-            amountInReais={PIX_AMOUNT}
             label={`Pagar ${PIX_AMOUNT_FORMATTED} via PIX`}
-            style={{ fontSize: "12.5px", padding: "0 14px", height: "36px" }}
+            onConfirmed={onPaid}
           />
         </div>
       )}

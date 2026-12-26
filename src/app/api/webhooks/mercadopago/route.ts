@@ -1,38 +1,38 @@
 import { NextRequest, NextResponse } from "next/server";
-import { mpPayment } from "@/lib/mercadopago/client";
-import { db } from "@/lib/firebase/config";
-import { doc, updateDoc, serverTimestamp } from "firebase/firestore";
+import { confirmReservationFromOrder } from "@/lib/mercadopago/confirm";
 
+// Webhook do MercadoPago (API de Orders) — reforço da confirmação por polling.
+// A notificação traz o id do recurso (a order) por querystring
+// (?topic=order&id=...) ou no corpo ({ type:"order", data:{ id } }). Nunca
+// confiamos só na notificação: confirmReservationFromOrder consulta a order e
+// só confirma se estiver paga. É idempotente.
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    const url = new URL(req.url);
+    let id =
+      url.searchParams.get("data.id") || url.searchParams.get("id") || "";
 
-    if (body.type !== "payment") {
-      return NextResponse.json({ ok: true });
+    try {
+      const body = await req.json();
+      id = id || body?.data?.id || body?.id || "";
+    } catch {
+      // corpo vazio/não-JSON — usamos a querystring
     }
 
-    const paymentId = body.data?.id;
-    if (!paymentId) return NextResponse.json({ ok: true });
+    if (!id) {
+      return NextResponse.json({ ok: true, message: "no id" });
+    }
 
-    const payment = await mpPayment.get({ id: paymentId });
-
-    const externalRef = payment.external_reference;
-    if (!externalRef) return NextResponse.json({ ok: true });
-
-    const [businessId, paymentDocId] = externalRef.split("|");
-    if (!businessId || !paymentDocId) return NextResponse.json({ ok: true });
-
-    const status = payment.status === "approved" ? "approved" : payment.status ?? "pending";
-
-    await updateDoc(doc(db, "businesses", businessId, "payments", paymentDocId), {
-      status,
-      mercadoPagoPaymentId: String(paymentId),
-      updatedAt: serverTimestamp(),
-    });
+    try {
+      await confirmReservationFromOrder(String(id));
+    } catch (e) {
+      // id que não é de order (ex.: outro tópico) — ignora sem falhar.
+      console.error("[mercadopago/webhook] confirm falhou:", e);
+    }
 
     return NextResponse.json({ ok: true });
   } catch (error) {
-    console.error("Webhook MP error:", error);
+    console.error("[mercadopago/webhook]", error);
     return NextResponse.json({ error: "Internal error" }, { status: 500 });
   }
 }

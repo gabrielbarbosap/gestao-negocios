@@ -34,6 +34,10 @@ export interface Reservation {
   infinitePayTransactionNsu?: string;
   infinitePaySlug?: string;
   infinitePayPaidAt?: Timestamp;
+  // Preenchidos quando o pix (API de Orders do MercadoPago) é aprovado — pelo
+  // polling (src/app/api/mercadopago/pix/status) ou pelo webhook.
+  mercadoPagoOrderId?: string;
+  mercadoPagoPaidAt?: Timestamp;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
