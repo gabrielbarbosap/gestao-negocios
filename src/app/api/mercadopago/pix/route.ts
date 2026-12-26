@@ -4,11 +4,6 @@ import { createPixOrder } from "@/lib/mercadopago/client";
 import { adminDb } from "@/lib/firebase/admin";
 import { PIX_AMOUNT } from "@/constants/payment";
 
-// Conta de teste: para este e-mail o Pix sai por R$ 1,00 (validar o fluxo
-// ponta-a-ponta sem pagar o valor cheio). Definido no servidor.
-const TEST_EMAIL = "semvolta1212@gmail.com";
-const TEST_AMOUNT_IN_REAIS = 1;
-
 // Gera um PIX (API de Orders do MercadoPago) para uma reserva já existente e
 // devolve o QR Code / copia-e-cola pra exibir dentro do app. A reserva é lida
 // no servidor (admin) pra garantir e-mail e valor. A API de Orders NÃO exige
@@ -40,12 +35,8 @@ export async function POST(req: NextRequest) {
     const [firstName, ...rest] = fullName.trim().split(/\s+/);
     const lastName = rest.join(" ") || firstName;
 
-    const amount = customerEmail.toLowerCase() === TEST_EMAIL
-      ? TEST_AMOUNT_IN_REAIS
-      : PIX_AMOUNT;
-
     const pix = await createPixOrder({
-      amountInReais: amount,
+      amountInReais: PIX_AMOUNT,
       description: `Aula de surf — ${reservation.date}`,
       // Separador "_": a API de Orders rejeita "|" no external_reference.
       // reservationId (docId do Firestore) é alfanumérico, então o split pelo

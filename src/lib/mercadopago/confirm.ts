@@ -37,9 +37,11 @@ export async function confirmReservationFromOrder(
     updatedAt: FieldValue.serverTimestamp(),
   });
 
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+
   // Notifica o admin (Telegram) — best-effort, não bloqueia a confirmação.
   try {
-    await fetch(`${process.env.NEXT_PUBLIC_APP_URL}/api/notify/reservation`, {
+    await fetch(`${appUrl}/api/notify/reservation`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -54,7 +56,31 @@ export async function confirmReservationFromOrder(
       }),
     });
   } catch (e) {
-    console.error("[mercadopago/confirm] notify falhou:", e);
+    console.error("[mercadopago/confirm] notify (telegram) falhou:", e);
+  }
+
+  // E-mail de confirmação pro aluno (pixConfirmed) — o mesmo que o fluxo
+  // antigo mandava quando o pagamento era confirmado.
+  if (reservation.customerEmail) {
+    try {
+      await fetch(`${appUrl}/api/email`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "reservation",
+          toEmail: reservation.customerEmail,
+          toName: reservation.customerName,
+          date: reservation.date,
+          startTime: reservation.startTime,
+          endTime: reservation.endTime,
+          location: reservation.location,
+          payment: "pix",
+          pixConfirmed: true,
+        }),
+      });
+    } catch (e) {
+      console.error("[mercadopago/confirm] e-mail de confirmação falhou:", e);
+    }
   }
 
   return { paid: true };
