@@ -29,11 +29,6 @@ export interface Reservation {
   status: ReservationStatus;
   payment: PaymentMode;
   creditsUsed: number;
-  // Preenchidos pelo webhook da InfinitePay quando o pix é pago (ver
-  // src/app/api/webhooks/infinitepay/route.ts). Ausentes em pix antigos/manuais.
-  infinitePayTransactionNsu?: string;
-  infinitePaySlug?: string;
-  infinitePayPaidAt?: Timestamp;
   // Preenchidos quando o pix (API de Orders do MercadoPago) é aprovado — pelo
   // polling (src/app/api/mercadopago/pix/status) ou pelo webhook.
   mercadoPagoOrderId?: string;
