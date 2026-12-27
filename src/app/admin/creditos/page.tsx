@@ -3,7 +3,7 @@
 import { useEffect, useState, useMemo } from "react";
 import {
   Coins, MagnifyingGlass, CircleNotch, Ticket, Plus, X, Check,
-  CaretUp, CaretDown, Minus,
+  CaretUp, CaretDown, Minus, WhatsappLogo,
 } from "@phosphor-icons/react";
 import { useBusinessId } from "@/hooks/useBusinessId";
 import { listCustomers, grantCredits } from "@/lib/firebase/customers";
@@ -11,6 +11,50 @@ import type { Customer } from "@/types/customer";
 
 type SortKey = "name" | "credits";
 type SortDir = "asc" | "desc";
+
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://ivansurf.partiu.life";
+
+// Converte o telefone cadastrado num número no formato do WhatsApp (só dígitos,
+// com DDI 55 do Brasil). Retorna null se não houver telefone utilizável.
+function whatsappNumber(phone?: string): string | null {
+  if (!phone) return null;
+  const digits = phone.replace(/\D/g, "");
+  if (digits.length < 10) return null;
+  return digits.startsWith("55") && digits.length >= 12 ? digits : `55${digits}`;
+}
+
+function firstName(name?: string): string {
+  return (name || "").trim().split(/\s+/)[0] || "surfista";
+}
+
+// Mensagem leve e chamativa convidando o aluno pra uma aula, citando o saldo.
+function whatsappMessage(name: string | undefined, credits: number): string {
+  const nome = firstName(name);
+  const link = `${APP_URL}/aluno/agenda`;
+  if (credits > 0) {
+    const s = credits !== 1 ? "s" : "";
+    return (
+      `Fala, ${nome}! 🤙🌊\n\n` +
+      `Aqui é da Ivan Silva Surf School! Passando pra avisar que você tem ${credits} parafina${s} ` +
+      `no seu saldo — ou seja, ${credits} aula${s} esperando por você! 🏄\n\n` +
+      `Bora garantir sua próxima sessão? É rapidinho, é só escolher o horário por aqui:\n${link}\n\n` +
+      `O mar tá chamando! 🌊`
+    );
+  }
+  return (
+    `Fala, ${nome}! 🤙🌊\n\n` +
+    `Aqui é da Ivan Silva Surf School! Que tal voltar pra água? 🏄\n\n` +
+    `Você já pode reservar sua próxima aula pelo site e pagar na hora via Pix, ` +
+    `ou garantir um pacote de parafinas com desconto:\n${link}\n\n` +
+    `O mar tá te esperando! Bora marcar? 🌊`
+  );
+}
+
+function whatsappLink(c: Customer): string | null {
+  const num = whatsappNumber(c.phone);
+  if (!num) return null;
+  return `https://wa.me/${num}?text=${encodeURIComponent(whatsappMessage(c.name, c.creditBalance ?? 0))}`;
+}
 
 export default function CreditosPage() {
   const businessId = useBusinessId();
@@ -104,7 +148,7 @@ export default function CreditosPage() {
             )}
           </div>
 
-          <div style={{ position: "relative" }}>
+          <div className="credit-search-wrap" style={{ position: "relative" }}>
             <MagnifyingGlass size={15} style={{ position: "absolute", left: "12px", top: "50%", transform: "translateY(-50%)", color: "var(--text-3)", pointerEvents: "none" }} />
             <input
               type="text"
@@ -141,7 +185,20 @@ export default function CreditosPage() {
           </p>
         </div>
       ) : (
-        <div className="card rise-2" style={{ overflow: "hidden" }}>
+        <>
+        {/* Ordenação (mobile) */}
+        <div className="sort-bar">
+          <span className="sort-bar-label">Ordenar:</span>
+          <button className={`sort-chip ${sortKey === "credits" ? "active" : ""}`} onClick={() => toggleSort("credits")}>
+            Parafinas {sortKey === "credits" ? sortIcon("credits") : null}
+          </button>
+          <button className={`sort-chip ${sortKey === "name" ? "active" : ""}`} onClick={() => toggleSort("name")}>
+            Nome {sortKey === "name" ? sortIcon("name") : null}
+          </button>
+        </div>
+
+        {/* Tabela (desktop) */}
+        <div className="credit-table-wrap card rise-2" style={{ overflow: "hidden" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
             <thead>
               <tr style={{ borderBottom: "1px solid var(--border)", background: "var(--bg-3)" }}>
@@ -165,6 +222,7 @@ export default function CreditosPage() {
             <tbody>
               {rows.map((c, i) => {
                 const credits = c.creditBalance ?? 0;
+                const wa = whatsappLink(c);
                 return (
                   <tr key={c.id} style={{ borderBottom: i < rows.length - 1 ? "1px solid var(--border)" : "none", transition: "background 0.12s" }}
                     onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = "var(--bg-3)"; }}
@@ -194,13 +252,21 @@ export default function CreditosPage() {
                     </td>
 
                     {/* Ações */}
-                    <td style={{ padding: "14px 16px", textAlign: "right" }}>
-                      <button
-                        onClick={() => setGranting(c)}
-                        className="btn-grant"
-                      >
-                        <Plus size={13} weight="bold" /> Dar parafinas
-                      </button>
+                    <td style={{ padding: "14px 16px" }}>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "8px" }}>
+                        {wa ? (
+                          <a href={wa} target="_blank" rel="noopener noreferrer" className="btn-wa" title={`Chamar ${firstName(c.name)} no WhatsApp`}>
+                            <WhatsappLogo size={14} weight="fill" /> <span>WhatsApp</span>
+                          </a>
+                        ) : (
+                          <span className="btn-wa-off" title="Este aluno não cadastrou WhatsApp">
+                            <WhatsappLogo size={14} /> <span>Sem WhatsApp</span>
+                          </span>
+                        )}
+                        <button onClick={() => setGranting(c)} className="btn-grant">
+                          <Plus size={13} weight="bold" /> <span>Parafinas</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -208,6 +274,44 @@ export default function CreditosPage() {
             </tbody>
           </table>
         </div>
+
+        {/* Cards (mobile) */}
+        <div className="credit-cards">
+          {rows.map((c) => {
+            const credits = c.creditBalance ?? 0;
+            const wa = whatsappLink(c);
+            return (
+              <div key={c.id} className="credit-card card">
+                <div className="cc-head">
+                  <div className="cc-avatar">{(c.name || "?").charAt(0).toUpperCase()}</div>
+                  <div className="cc-id">
+                    <p className="cc-name">{c.name || "Aluno"}</p>
+                    <p className="cc-email">{c.email || "—"}</p>
+                  </div>
+                  <div className="cc-credits">
+                    <Ticket size={15} style={{ color: credits > 0 ? "var(--teal-light)" : "var(--text-3)" }} />
+                    <span className="font-display" style={{ fontSize: "1.25rem", color: credits > 0 ? "var(--teal-light)" : "var(--text-3)" }}>{credits}</span>
+                  </div>
+                </div>
+                <div className="cc-actions">
+                  {wa ? (
+                    <a href={wa} target="_blank" rel="noopener noreferrer" className="btn-wa cc-btn" title={`Chamar ${firstName(c.name)} no WhatsApp`}>
+                      <WhatsappLogo size={15} weight="fill" /> <span>WhatsApp</span>
+                    </a>
+                  ) : (
+                    <span className="btn-wa-off cc-btn">
+                      <WhatsappLogo size={15} /> <span>Sem WhatsApp</span>
+                    </span>
+                  )}
+                  <button onClick={() => setGranting(c)} className="btn-grant cc-btn">
+                    <Plus size={14} weight="bold" /> <span>Parafinas</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        </>
       )}
 
       {granting && (
@@ -250,6 +354,38 @@ export default function CreditosPage() {
           transition: background 0.12s, border-color 0.12s;
         }
         .btn-grant:hover { background: rgba(14,110,164,0.08); border-color: var(--ocean); }
+        .btn-wa {
+          display: inline-flex; align-items: center; gap: 5px;
+          background: rgba(37,211,102,0.12); border: 1px solid rgba(37,211,102,0.32);
+          color: #1faa52; font-size: 12.5px; font-weight: 700;
+          padding: 7px 13px; border-radius: 99px; cursor: pointer; text-decoration: none;
+          transition: background 0.12s;
+        }
+        .btn-wa:hover { background: rgba(37,211,102,0.22); }
+        .btn-wa-off {
+          display: inline-flex; align-items: center; gap: 5px;
+          background: var(--bg-3); border: 1px dashed var(--border);
+          color: var(--text-3); font-size: 12px; font-weight: 600;
+          padding: 7px 13px; border-radius: 99px; cursor: not-allowed;
+        }
+        .sort-bar { display: none; align-items: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+        .sort-bar-label { font-size: 12px; font-weight: 700; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.06em; }
+        .sort-chip {
+          display: inline-flex; align-items: center; gap: 2px;
+          background: var(--bg-3); border: 1px solid var(--border); color: var(--text-2);
+          font-size: 13px; font-weight: 700; padding: 8px 14px; border-radius: 99px; cursor: pointer;
+        }
+        .sort-chip.active { background: rgba(14,110,164,0.1); border-color: var(--ocean); color: var(--ocean); }
+        .credit-cards { display: none; }
+        .credit-card { padding: 14px 15px; }
+        .cc-head { display: flex; align-items: center; gap: 11px; }
+        .cc-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--bg-4); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700; color: var(--ocean); flex-shrink: 0; }
+        .cc-id { flex: 1; min-width: 0; }
+        .cc-name { font-size: 14px; font-weight: 700; color: var(--text-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .cc-email { font-size: 12px; color: var(--text-2); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .cc-credits { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+        .cc-actions { display: flex; gap: 8px; margin-top: 13px; }
+        .cc-btn { flex: 1; justify-content: center; padding-top: 10px; padding-bottom: 10px; font-size: 13px; }
         .credit-toast {
           position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
           display: flex; align-items: center; gap: 8px;
@@ -258,10 +394,16 @@ export default function CreditosPage() {
           padding: 12px 18px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.18);
           z-index: 60; max-width: 90vw;
         }
+        @media (max-width: 720px) {
+          .credit-table-wrap { display: none; }
+          .credit-cards { display: flex; flex-direction: column; gap: 10px; }
+          .sort-bar { display: flex; }
+          .credit-search-wrap { width: 100%; }
+          .credit-search-wrap input { width: 100% !important; }
+        }
         @media (max-width: 640px) {
           .admin-page { padding: 20px 16px 48px; }
           .admin-title { font-size: 1.6rem; }
-          .btn-grant span { display: none; }
         }
       `}</style>
     </div>
@@ -319,7 +461,7 @@ function GrantModal({ customer, businessId, onClose, onGranted }: {
         </div>
 
         <label style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-3)", textTransform: "uppercase", letterSpacing: "0.06em" }}>Quantas parafinas</label>
-        <div style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "8px", marginBottom: "6px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "8px", marginBottom: "6px", flexWrap: "wrap" }}>
           <button
             type="button"
             onClick={() => setQty((q) => q - 1)}
