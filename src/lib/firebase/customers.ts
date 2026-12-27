@@ -2,7 +2,7 @@
 //  CUSTOMERS — alunos (saldo de créditos, perfil)
 //  Coleção: businesses/{businessId}/customers/{customerId}
 // ════════════════════════════════════════════════════════════════════════
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, updateDoc, increment, serverTimestamp } from "firebase/firestore";
 import { db } from "./config";
 import { queryDocuments, orderBy } from "./firestore";
 import type { Customer } from "@/types/customer";
@@ -31,4 +31,21 @@ export async function fetchCustomer(
 ): Promise<Customer | null> {
   const snap = await getDoc(doc(db, customersPath(businessId), customerId));
   return snap.exists() ? ({ id: snap.id, ...snap.data() } as Customer) : null;
+}
+
+// Admin: soma `amount` parafinas (créditos) ao saldo do aluno (use negativo
+// para remover). Só o admin do negócio tem permissão de escrita livre aqui
+// (ver firestore.rules → isBizAdmin). Retorna o novo saldo.
+export async function grantCredits(
+  businessId: string,
+  customerId: string,
+  amount: number,
+): Promise<number> {
+  const ref = doc(db, customersPath(businessId), customerId);
+  await updateDoc(ref, {
+    creditBalance: increment(amount),
+    updatedAt: serverTimestamp(),
+  });
+  const snap = await getDoc(ref);
+  return snap.exists() ? (snap.data().creditBalance ?? 0) : 0;
 }

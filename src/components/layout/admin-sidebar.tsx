@@ -3,14 +3,15 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDots, Clock, Users, SquaresFour, SignOut, List, X } from "@phosphor-icons/react";
+import { CalendarDots, Clock, Users, SquaresFour, SignOut, List, X, Coins } from "@phosphor-icons/react";
 import { logout } from "@/lib/firebase/auth";
 
 const NAV = [
  { label: "Dashboard", href: "/admin", icon: SquaresFour },
  { label: "Agenda", href: "/admin/agenda", icon: CalendarDots },
  { label: "Horários", href: "/admin/horarios", icon: Clock },
- { label: "Alunos", href: "/admin/alunos", icon: Users },];
+ { label: "Alunos", href: "/admin/alunos", icon: Users },
+ { label: "Créditos", href: "/admin/creditos", icon: Coins },];
 
 export function AdminSidebar() {
  const pathname = usePathname();
